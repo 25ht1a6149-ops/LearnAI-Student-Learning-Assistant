@@ -2,11 +2,13 @@
 from pathlib import Path
 
 from dotenv import load_dotenv
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(PROJECT_ROOT / ".env")
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse
+from fastapi.middleware.cors import CORSMiddleware
 
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -45,6 +47,21 @@ app = FastAPI(
 
 
 # =========================================
+# CORS CONFIGURATION
+# =========================================
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://learnai-student-learning-assistant.onrender.com"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# =========================================
 # RATE LIMITING CONFIGURATION
 # =========================================
 
@@ -57,18 +74,26 @@ app.add_exception_handler(
 
 
 # =========================================
-# DATABASE INITIALIZATION
+# SECURITY HEADERS
 # =========================================
 
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
     response = await call_next(request)
+
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Permissions-Policy"] = (
+        "camera=(), microphone=(), geolocation=()"
+    )
+
     return response
 
+
+# =========================================
+# DATABASE INITIALIZATION
+# =========================================
 
 @app.on_event("startup")
 def startup_event():
@@ -141,11 +166,21 @@ app.include_router(
     tags=["Chat History"]
 )
 
+
+# =========================================
+# STUDENT PROFILE API
+# =========================================
+
 app.include_router(
     profile_router,
     prefix="/profile",
     tags=["Student Profile"]
 )
+
+
+# =========================================
+# DASHBOARD API
+# =========================================
 
 app.include_router(
     dashboard_router,
