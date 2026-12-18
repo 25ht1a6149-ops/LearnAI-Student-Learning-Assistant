@@ -1,0 +1,42 @@
+
+# Environment variables
+.env
+.env.*
+
+# Python virtual environment
+venv/
+env/
+
+# Python cache files
+__pycache__/
+*.pyc
+
+# Uploaded files
+uploads/*
+!uploads/.gitkeep
+
+
+# Local secrets and user data (never commit/share)
+.env
+.env.*
+!.env.example
+student_assistant.db
+student_assistant.db-shm
+student_assistant.db-wal
+
+# All local database files and backups
+*.db
+*.db-shm
+*.db-wal
+
+# ZIP backups
+frontend.zip*
+
+# Local development files
+.vscode/
+reset_password.py
+structure.py
+
+# Local backup copies
+*backup*.py
+*before_gemini*.py
