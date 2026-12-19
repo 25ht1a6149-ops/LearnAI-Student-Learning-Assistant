@@ -161,10 +161,12 @@ def google_login(
                 detail="Google Client ID is not configured."
             )
 
+        # Verify Google ID token with 5-second clock tolerance.
         google_user = id_token.verify_oauth2_token(
             data.credential,
             requests.Request(),
-            google_client_id
+            google_client_id,
+            clock_skew_in_seconds=5
         )
 
         email = google_user.get("email")
