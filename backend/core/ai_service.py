@@ -1,13 +1,13 @@
 
 import os
+import logging
 from pathlib import Path
-
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
+logger = logging.getLogger(__name__)
 
-# Load project environment variables
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(PROJECT_ROOT / ".env")
 
@@ -21,17 +21,12 @@ def generate_ai_response(
     num_predict: int | None = None,
     num_ctx: int | None = None,
 ) -> str:
-    """
-    Generate an answer using Gemini first.
-    If Gemini is unavailable, try Ollama.
-    """
 
     errors = []
-
     api_key = os.getenv("GEMINI_API_KEY")
     model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 
-    # 1. Try Gemini first
+    # 1. Gemini
     if api_key:
         try:
             client = genai.Client(api_key=api_key)
@@ -59,17 +54,30 @@ def generate_ai_response(
             answer = response.text
 
             if isinstance(answer, str) and answer.strip():
+                logger.info("Gemini response generated successfully.")
                 return answer.strip()
 
             raise ValueError("Gemini returned an empty response.")
 
         except Exception as exc:
+            error_message = str(exc)[:500]
+
+            if api_key:
+                error_message = error_message.replace(api_key, "[REDACTED]")
+
+            logger.exception(
+                "Gemini failed. Model=%s Error=%s: %s",
+                model,
+                type(exc).__name__,
+                error_message,
+            )
             errors.append(f"Gemini: {type(exc).__name__}")
 
     else:
+        logger.error("GEMINI_API_KEY is not configured.")
         errors.append("Gemini: API key not configured")
 
-    # 2. Try Ollama as fallback
+    # 2. Ollama fallback
     try:
         import ollama
 
@@ -84,14 +92,8 @@ def generate_ai_response(
         kwargs = {
             "model": ollama_model,
             "messages": [
-                {
-                    "role": "system",
-                    "content": system_instruction,
-                },
-                {
-                    "role": "user",
-                    "content": prompt,
-                },
+                {"role": "system", "content": system_instruction},
+                {"role": "user", "content": prompt},
             ],
             "options": options,
         }
@@ -103,11 +105,16 @@ def generate_ai_response(
         answer = response["message"]["content"]
 
         if isinstance(answer, str) and answer.strip():
+            logger.info("Ollama response generated successfully.")
             return answer.strip()
 
         raise ValueError("Ollama returned an empty response.")
 
     except Exception as exc:
+        logger.exception(
+            "Ollama fallback failed: %s",
+            type(exc).__name__,
+        )
         errors.append(f"Ollama: {type(exc).__name__}")
 
     raise RuntimeError(
