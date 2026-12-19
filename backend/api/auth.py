@@ -2,7 +2,6 @@
 import os
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
@@ -11,7 +10,7 @@ from backend.models.user import User
 from backend.core.security import (
     hash_password,
     verify_password,
-    create_access_token
+    create_access_token,
 )
 from backend.core.dependencies import get_current_user
 from backend.core.rate_limit import limiter
@@ -48,7 +47,7 @@ class GoogleLoginRequest(BaseModel):
 def register_user(
     request: Request,
     data: RegisterRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     email = str(data.email).lower().strip()
 
@@ -61,13 +60,13 @@ def register_user(
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Email already registered."
+            detail="Email already registered.",
         )
 
     new_user = User(
         name=data.name.strip(),
         email=email,
-        hashed_password=hash_password(data.password)
+        hashed_password=hash_password(data.password),
     )
 
     try:
@@ -79,7 +78,7 @@ def register_user(
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Registration failed."
+            detail="Registration failed.",
         )
 
     return {
@@ -88,8 +87,8 @@ def register_user(
         "user": {
             "id": new_user.id,
             "name": new_user.name,
-            "email": new_user.email
-        }
+            "email": new_user.email,
+        },
     }
 
 
@@ -102,7 +101,7 @@ def register_user(
 def login_user(
     request: Request,
     data: LoginRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     email = str(data.email).lower().strip()
 
@@ -114,11 +113,11 @@ def login_user(
 
     if not user or not verify_password(
         data.password,
-        user.hashed_password
+        user.hashed_password,
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password."
+            detail="Invalid email or password.",
         )
 
     access_token = create_access_token(
@@ -133,8 +132,8 @@ def login_user(
         "user": {
             "id": user.id,
             "name": user.name,
-            "email": user.email
-        }
+            "email": user.email,
+        },
     }
 
 
@@ -147,26 +146,26 @@ def login_user(
 def google_login(
     request: Request,
     data: GoogleLoginRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     try:
         from google.oauth2 import id_token
-        from google.auth.transport import requests
+        from google.auth.transport import requests as google_requests
 
         google_client_id = os.getenv("GOOGLE_CLIENT_ID")
 
         if not google_client_id:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Google Client ID is not configured."
+                detail="Google Client ID is not configured.",
             )
 
         # Verify Google ID token with 5-second clock tolerance.
         google_user = id_token.verify_oauth2_token(
             data.credential,
-            requests.Request(),
+            google_requests.Request(),
             google_client_id,
-            clock_skew_in_seconds=5
+            clock_skew_in_seconds=5,
         )
 
         email = google_user.get("email")
@@ -176,7 +175,7 @@ def google_login(
         if not email or not email_verified:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Google email is not verified."
+                detail="Google email is not verified.",
             )
 
         email = email.lower().strip()
@@ -193,7 +192,7 @@ def google_login(
                 email=email,
                 hashed_password=hash_password(
                     os.urandom(32).hex()
-                )
+                ),
             )
 
             db.add(user)
@@ -212,8 +211,8 @@ def google_login(
             "user": {
                 "id": user.id,
                 "name": user.name,
-                "email": user.email
-            }
+                "email": user.email,
+            },
         }
 
     except HTTPException:
@@ -224,7 +223,7 @@ def google_login(
 
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Google authentication failed."
+            detail="Google authentication failed.",
         )
 
 
@@ -234,15 +233,15 @@ def google_login(
 
 @router.get("/me")
 def get_me(
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
     return {
         "status": "success",
         "user": {
             "id": current_user.id,
             "name": current_user.name,
-            "email": current_user.email
-        }
+            "email": current_user.email,
+        },
     }
 
 
@@ -252,9 +251,9 @@ def get_me(
 
 @router.post("/logout")
 def logout_user(
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
     return {
         "status": "success",
-        "message": "Logout successful."
+        "message": "Logout successful.",
     }
